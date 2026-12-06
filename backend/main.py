@@ -1,6 +1,6 @@
 import os
 import shutil
-from fastapi import FastAPI,UploadFile,File,HTTPException
+from fastapi  import FastAPI,UploadFile,File,HTTPException
 from services.pdf_service import extract_text_from_pdf
 
 app = FastAPI(
