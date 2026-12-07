@@ -2,6 +2,8 @@ import os
 import shutil
 from fastapi  import FastAPI,UploadFile,File,HTTPException
 from services.pdf_service import extract_text_from_pdf
+from pydantic import BaseModel
+from services.s3_service import generate_upload_url
 
 app = FastAPI(
     title="DocuMind AI",
@@ -65,3 +67,9 @@ async def extract_pdf_text(file: UploadFile = File(...)):
         "filename": file.filename,
         "extracted_text": extracted_text
     }
+
+class DocumentUploadRequest(BaseModel):
+    filename: str
+    content_type: str
+
+
