@@ -52,3 +52,14 @@ def generate_upload_url(filename: str):
         "upload_url": upload_url,
         "object_key": object_key
     }
+
+
+def download_file_from_s3(object_key: str, destination_path: str):
+
+    s3_client.download_file(
+        S3_BUCKET_NAME,
+        object_key,
+        destination_path
+    )
+
+    return destination_path

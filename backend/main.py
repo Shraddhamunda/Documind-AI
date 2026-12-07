@@ -3,7 +3,9 @@ import shutil
 from fastapi  import FastAPI,UploadFile,File,HTTPException
 from services.pdf_service import extract_text_from_pdf
 from pydantic import BaseModel
+import tempfile
 from services.s3_service import generate_upload_url
+from services.s3_service import download_file_from_s3
 
 app = FastAPI(
     title="DocuMind AI",
@@ -94,3 +96,42 @@ def create_upload_url(request: DocumentUploadRequest):
         "upload_url": result["upload_url"],
         "object_key": result["object_key"]
     }
+
+class DocumentProcessRequest(BaseModel):
+    object_key: str
+
+
+@app.post("/documents/extract-text")
+def extract_text_from_s3(request: DocumentProcessRequest):
+
+    object_key = request.object_key
+
+    # Only allow objects inside the documents folder
+    if not object_key.startswith("documents/"):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid document location"
+        )
+
+    try:
+        with tempfile.TemporaryDirectory() as temp_dir:
+
+            file_path = os.path.join(temp_dir, "document.pdf")
+
+            # Download PDF from S3
+            download_file_from_s3(object_key, file_path)
+
+            # Extract PDF text
+            extracted_text = extract_text_from_pdf(file_path)
+
+            return {
+                "message": "PDF processed successfully",
+                "object_key": object_key,
+                "extracted_text": extracted_text
+            }
+
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Document processing failed: {str(e)}"
+        )
