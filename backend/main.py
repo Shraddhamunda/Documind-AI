@@ -72,4 +72,25 @@ class DocumentUploadRequest(BaseModel):
     filename: str
     content_type: str
 
+@app.post("/documents/generate-upload-url")
+def create_upload_url(request: DocumentUploadRequest):
 
+    if not request.filename.lower().endswith(".pdf"):
+        raise HTTPException(
+            status_code=400,
+            detail="Only PDF files are allowed"
+        )
+
+    if request.content_type != "application/pdf":
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid content type"
+        )
+
+    result = generate_upload_url(request.filename)
+
+    return {
+        "message": "Upload URL generated successfully",
+        "upload_url": result["upload_url"],
+        "object_key": result["object_key"]
+    }
