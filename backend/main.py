@@ -7,7 +7,7 @@ import tempfile
 from services.s3_service import generate_upload_url
 from services.s3_service import download_file_from_s3
 from services.chunking_service import split_text_into_chunks
-from services.embedding_service import generate_embedding
+from services.embedding_service import generate_embeddings
 
 app = FastAPI(
     title="DocuMind AI",
@@ -126,12 +126,15 @@ def extract_text_from_s3(request: DocumentProcessRequest):
             # Extract PDF text
             extracted_text = extract_text_from_pdf(file_path)
             chunks = split_text_into_chunks(extracted_text)
+            embeddings = generate_embeddings(chunks)
 
             return {
                 "message": "PDF processed successfully",
                 "object_key": object_key,
                 "total_chunks": len(chunks),
-                "chunks": chunks
+                "total_embeddings": len(embeddings),
+                "embedding_dimensions": len(embeddings[0]) if embeddings else 0,
+                "chunks": chunks,
             }
 
     except Exception as e:
@@ -140,4 +143,3 @@ def extract_text_from_s3(request: DocumentProcessRequest):
             detail=f"Document processing failed: {str(e)}"
         )
 
-generate_embedding()

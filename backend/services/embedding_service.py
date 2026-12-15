@@ -19,15 +19,18 @@ if missing:
 
 client = genai.Client(api_key=API_KEY)
 
-def generate_embedding(text:str):
+def generate_embeddings(chunks: list[str]):
     result = client.models.embed_content(
-        model = "gemini-embedding-001",
-        contents=text
+        model="gemini-embedding-001",
+        contents=chunks,
+        config={
+            "output_dimensionality": 3072
+        }
     )
 
-    return result.embeddings[0].values
+    embeddings = [
+        embedding.values
+        for embedding in result.embeddings
+    ]
 
-if __name__ == "__main__":
-    embedding = generate_embedding("what is the meaning of life?")
-    print("Embedding dimensions:", len(embedding))
-    print("First five values:", embedding[:5])
+    return embeddings
