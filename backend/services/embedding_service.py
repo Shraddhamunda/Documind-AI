@@ -19,7 +19,10 @@ if missing:
 
 client = genai.Client(api_key=API_KEY)
 
-def generate_embeddings(chunks: list[str]):
+
+def generate_document_embeddings(chunks: list[str]):
+    """Generate embeddings for all document chunks."""
+
     result = client.models.embed_content(
         model="gemini-embedding-001",
         contents=chunks,
@@ -34,3 +37,19 @@ def generate_embeddings(chunks: list[str]):
     ]
 
     return embeddings
+
+
+def generate_question_embedding(question: str):
+    """Generate an embedding for a single user question."""
+
+    result = client.models.embed_content(
+        model="gemini-embedding-001",
+        contents=question,
+        config={
+            "output_dimensionality": 768
+        }
+    )
+
+    embedding = result.embeddings[0].values
+
+    return embedding

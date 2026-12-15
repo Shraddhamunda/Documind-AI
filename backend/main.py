@@ -7,7 +7,7 @@ import tempfile
 from services.s3_service import generate_upload_url
 from services.s3_service import download_file_from_s3
 from services.chunking_service import split_text_into_chunks
-from services.embedding_service import generate_embeddings
+from services.embedding_service import (generate_document_embeddings,generate_question_embedding)
 from services.document_service import (save_document,save_document_chunks)
 from services.search_service import search_document_chunks
 
@@ -128,7 +128,7 @@ def extract_text_from_s3(request: DocumentProcessRequest):
             # Extract PDF text
             extracted_text = extract_text_from_pdf(file_path)
             chunks = split_text_into_chunks(extracted_text)
-            embeddings = generate_embeddings(chunks)
+            embeddings = generate_document_embeddings(chunks)
 
             document_id = save_document(
                 filename="document.pdf",
@@ -161,4 +161,23 @@ class SearchRequest(BaseModel):
     document_id: str | None = None
 
 
+@app.post("/documents/search")
+def search_documents(request: SearchRequest):
 
+    query_embedding = generate_question_embedding(request.question)
+
+    print("Type:", type(query_embedding))
+    print("Length:", len(query_embedding))
+    print("First value:", query_embedding[0])
+
+    results = search_document_chunks(
+        query_embedding=query_embedding,
+        document_id=request.document_id,
+        match_count=5
+    )
+
+    return {
+        "question": request.question,
+        "total_results": len(results),
+        "results": results
+    }
