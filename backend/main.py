@@ -6,6 +6,8 @@ from pydantic import BaseModel
 import tempfile
 from services.s3_service import generate_upload_url
 from services.s3_service import download_file_from_s3
+from services.chunking_service import split_text_into_chunks
+from services.embedding_service import generate_embedding
 
 app = FastAPI(
     title="DocuMind AI",
@@ -123,11 +125,13 @@ def extract_text_from_s3(request: DocumentProcessRequest):
 
             # Extract PDF text
             extracted_text = extract_text_from_pdf(file_path)
+            chunks = split_text_into_chunks(extracted_text)
 
             return {
                 "message": "PDF processed successfully",
                 "object_key": object_key,
-                "extracted_text": extracted_text
+                "total_chunks": len(chunks),
+                "chunks": chunks
             }
 
     except Exception as e:
@@ -135,3 +139,5 @@ def extract_text_from_s3(request: DocumentProcessRequest):
             status_code=500,
             detail=f"Document processing failed: {str(e)}"
         )
+
+generate_embedding()
