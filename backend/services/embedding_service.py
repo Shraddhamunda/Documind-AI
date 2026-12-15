@@ -24,7 +24,7 @@ def generate_embeddings(chunks: list[str]):
         model="gemini-embedding-001",
         contents=chunks,
         config={
-            "output_dimensionality": 3072
+            "output_dimensionality": 768
         }
     )
 

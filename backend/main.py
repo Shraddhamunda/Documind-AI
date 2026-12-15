@@ -8,6 +8,8 @@ from services.s3_service import generate_upload_url
 from services.s3_service import download_file_from_s3
 from services.chunking_service import split_text_into_chunks
 from services.embedding_service import generate_embeddings
+from services.document_service import (save_document,save_document_chunks)
+from services.search_service import search_document_chunks
 
 app = FastAPI(
     title="DocuMind AI",
@@ -128,18 +130,35 @@ def extract_text_from_s3(request: DocumentProcessRequest):
             chunks = split_text_into_chunks(extracted_text)
             embeddings = generate_embeddings(chunks)
 
+            document_id = save_document(
+                filename="document.pdf",
+                object_key=object_key
+            )
+
+            saved_chunks = save_document_chunks(
+                document_id,
+                chunks,
+                embeddings
+            )
+
             return {
-                "message": "PDF processed successfully",
-                "object_key": object_key,
-                "total_chunks": len(chunks),
-                "total_embeddings": len(embeddings),
-                "embedding_dimensions": len(embeddings[0]) if embeddings else 0,
-                "chunks": chunks,
-            }
+                    "message": "Document processed and stored successfully",
+                    "document_id": str(document_id),
+                    "total_chunks": len(chunks),
+                    "total_embeddings": len(embeddings),
+                    "saved_chunks": saved_chunks
+                }
 
     except Exception as e:
         raise HTTPException(
             status_code=500,
             detail=f"Document processing failed: {str(e)}"
         )
+
+
+class SearchRequest(BaseModel):
+    question: str
+    document_id: str | None = None
+
+
 
