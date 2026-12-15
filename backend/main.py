@@ -1,7 +1,7 @@
 import os
 import shutil
 from fastapi  import FastAPI,UploadFile,File,HTTPException
-from services.pdf_service import extract_text_from_pdf
+from services.pdf_service import extract_pages_from_pdf
 from pydantic import BaseModel
 import tempfile
 from services.s3_service import generate_upload_url
@@ -10,6 +10,7 @@ from services.chunking_service import split_text_into_chunks
 from services.embedding_service import (generate_document_embeddings,generate_question_embedding)
 from services.document_service import (save_document,save_document_chunks)
 from services.search_service import search_document_chunks
+from services.llm_service import generate_answer
 
 app = FastAPI(
     title="DocuMind AI",
@@ -67,7 +68,7 @@ async def extract_pdf_text(file: UploadFile = File(...)):
     with open(file_path, "wb") as buffer:
         shutil.copyfileobj(file.file, buffer)
 
-    extracted_text = extract_text_from_pdf(file_path)
+    extracted_text = extract_pages_from_pdf(file_path)
 
     return {
         "filename": file.filename,
@@ -126,7 +127,7 @@ def extract_text_from_s3(request: DocumentProcessRequest):
             download_file_from_s3(object_key, file_path)
 
             # Extract PDF text
-            extracted_text = extract_text_from_pdf(file_path)
+            extracted_text = extract_pages_from_pdf(file_path)
             chunks = split_text_into_chunks(extracted_text)
             embeddings = generate_document_embeddings(chunks)
 
@@ -176,8 +177,18 @@ def search_documents(request: SearchRequest):
         match_count=5
     )
 
+    context = "\n\n".join(
+    result["content"] for result in results
+    )
+
+    answer = generate_answer(
+        question=request.question,
+        context=context
+    )
+
     return {
-        "question": request.question,
-        "total_results": len(results),
-        "results": results
-    }
+    "question": request.question,
+    "answer": answer,
+    "total_results": len(results),
+    "sources": results
+}
