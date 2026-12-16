@@ -43,3 +43,70 @@ def save_document_chunks(document_id, chunks, embeddings):
 
     return len(chunks)
 
+
+def get_all_documents():
+    with get_db_connection() as conn:
+        result = conn.execute("""
+            SELECT id, filename, object_key, status, created_at
+            FROM documents
+            ORDER BY created_at DESC;
+        """)
+
+        rows = result.fetchall()
+
+    documents = [
+        {
+            "id": str(row[0]),
+            "filename": row[1],
+            "object_key": row[2],
+            "status": row[3],
+            "created_at": row[4].isoformat() if row[4] else None
+        }
+        for row in rows
+    ]
+
+    return documents
+
+
+def get_document_by_id(document_id: str):
+    with get_db_connection() as conn:
+        result = conn.execute(
+            """
+            SELECT id, filename, object_key, status, created_at
+            FROM documents
+            WHERE id = %s;
+            """,
+            (document_id,)
+        )
+
+        row = result.fetchone()
+
+    if not row:
+        return None
+
+    return {
+        "id": str(row[0]),
+        "filename": row[1],
+        "object_key": row[2],
+        "status": row[3],
+        "created_at": row[4].isoformat() if row[4] else None
+    }
+
+def delete_document(document_id: str):
+    with get_db_connection() as conn:
+        result = conn.execute(
+            """
+            DELETE FROM documents
+            WHERE id = %s
+            RETURNING object_key;
+            """,
+            (document_id,)
+        )
+
+        row = result.fetchone()
+
+    if not row:
+        return None
+
+    return row[0]
+

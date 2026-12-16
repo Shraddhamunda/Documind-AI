@@ -62,3 +62,9 @@ def download_file_from_s3(object_key: str, destination_path: str):
     )
 
     return destination_path
+
+def delete_file_from_s3(object_key: str):
+    s3_client.delete_object(
+        Bucket=S3_BUCKET_NAME,
+        Key=object_key
+    )

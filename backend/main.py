@@ -4,13 +4,13 @@ from fastapi  import FastAPI,UploadFile,File,HTTPException
 from services.pdf_service import extract_pages_from_pdf
 from pydantic import BaseModel
 import tempfile
-from services.s3_service import generate_upload_url
-from services.s3_service import download_file_from_s3
+from services.s3_service import (generate_upload_url,download_file_from_s3,delete_file_from_s3)
 from services.chunking_service import split_pages_into_chunks
 from services.embedding_service import (generate_document_embeddings,generate_question_embedding)
-from services.document_service import (save_document,save_document_chunks)
+from services.document_service import (save_document,save_document_chunks,get_all_documents,get_document_by_id,delete_document)
 from services.search_service import search_document_chunks
 from services.llm_service import generate_answer
+from services.chat_service import (create_conversation,save_message,get_all_conversations,get_conversation_history,get_conversation_document_id)
 
 app = FastAPI(
     title="DocuMind AI",
@@ -169,10 +169,6 @@ def search_documents(request: SearchRequest):
 
     query_embedding = generate_question_embedding(request.question)
 
-    print("Type:", type(query_embedding))
-    print("Length:", len(query_embedding))
-    print("First value:", query_embedding[0])
-
     results = search_document_chunks(
         query_embedding=query_embedding,
         document_id=request.document_id,
@@ -202,3 +198,114 @@ def search_documents(request: SearchRequest):
     "total_results": len(results),
     "sources": results
 }
+
+
+@app.get("/documents")
+def get_documents():
+    documents = get_all_documents()
+
+    return {
+        "total_documents": len(documents),
+        "documents": documents
+    }
+
+@app.get("/documents/{document_id}")
+def get_document(document_id: str):
+    document = get_document_by_id(document_id)
+
+    if not document:
+        raise HTTPException(
+            status_code=404,
+            detail="Document not found"
+        )
+
+    return {"document": document}
+
+@app.delete("/documents/{document_id}")
+def remove_document(document_id: str):
+    object_key = delete_document(document_id)
+
+    if not object_key:
+        raise HTTPException(
+            status_code=404,
+            detail="Document not found"
+        )
+
+    try:
+        delete_file_from_s3(object_key)
+    except Exception:
+        raise HTTPException(
+            status_code=500,
+            detail="Document deleted from database, but S3 deletion failed"
+        )
+
+    return {"message": "Document deleted successfully"}
+
+class ConversationRequest(BaseModel):
+    document_id: str
+    title: str = "New Conversation"
+
+
+class ChatRequest(BaseModel):
+    question: str
+
+@app.post("/conversations")
+def start_conversation(request: ConversationRequest):
+    return create_conversation(
+        document_id=request.document_id,
+        title=request.title
+    )
+
+
+@app.post("/conversations/{conversation_id}/chat")
+def chat_with_document(
+    conversation_id: str,
+    request: ChatRequest
+):
+    history = get_conversation_history(conversation_id)
+
+    if history is None:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+
+    query_embedding = generate_question_embedding(request.question)
+
+    # Get the document associated with this conversation
+    # Implement get_conversation_document_id() in chat_service.py
+    document_id = get_conversation_document_id(conversation_id)
+
+    if not document_id:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+
+    sources = search_document_chunks(
+        query_embedding=query_embedding,
+        document_id=document_id,
+        match_count=5
+    )
+
+    if sources:
+        answer = generate_answer(
+            question=request.question,
+            sources=sources
+        )
+    else:
+        answer = "I couldn't find relevant information in the uploaded document to answer this question."
+
+    save_message(conversation_id, "user", request.question)
+    save_message(conversation_id, "assistant", answer, sources)
+
+    return {
+        "conversation_id": conversation_id,
+        "question": request.question,
+        "answer": answer,
+        "sources": sources
+    }
+
+@app.get("/conversations/{conversation_id}/messages")
+def get_messages(conversation_id: str):
+    history = get_conversation_history(conversation_id)
+
+    return {
+        "conversation_id": conversation_id,
+        "messages": history
+    }
+
