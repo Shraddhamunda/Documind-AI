@@ -76,7 +76,7 @@ flowchart TB
 
     subgraph AI["Google Gemini"]
         GE["Gemini Embedding API"]
-        GM["Gemini 2.5 Flash"]
+        GM["Gemini 3.5 Flash Lite"]
     end
 
     U --> UI
