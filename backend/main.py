@@ -306,6 +306,6 @@ def get_messages(conversation_id: str):
 
     return {
         "conversation_id": conversation_id,
-        "messages": history
+        "messages": history 
     }
 
