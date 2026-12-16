@@ -8,22 +8,36 @@ API_KEY  = os.getenv("GOOGLE_API")
 
 client = genai.Client(api_key=API_KEY)
 
-def generate_answer(question: str, context: str):
+
+def generate_answer(question: str, sources: list[dict]):
+
+    context_parts = []
+
+    for index, source in enumerate(sources, start=1):
+        context_parts.append(
+            f"""
+            [Source {index}]
+            Page: {source['page_number']}
+            Content: {source['content']}
+            """
+        )
+
+    context = "\n\n".join(context_parts)
 
     prompt = f"""
-    You are DocuMind AI, an intelligent document question-answering assistant.
+    You are DocuMind AI, a document question-answering assistant.
 
-    Answer the user's question using ONLY the information
-    provided in the document context below.
+    Answer the user's question using ONLY the provided sources.
 
     Instructions:
-    1. Do not make up information.
-    2. If the answer is not available in the context,
-       clearly say that the document does not contain the answer.
-    3. Give clear and concise answers.
-    4. Use bullet points when appropriate.
+    1. Do not invent information.
+    2. Cite claims using [Source 1], [Source 2], etc.
+    3. Use citations next to the claims they support.
+    4. If the sources do not contain the answer,
+       clearly say that the information was not found.
+    5. Give clear and concise answers.
 
-    DOCUMENT CONTEXT:
+    DOCUMENT SOURCES:
     {context}
 
     USER QUESTION:
@@ -38,3 +52,4 @@ def generate_answer(question: str, context: str):
     )
 
     return response.text
+

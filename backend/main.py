@@ -6,7 +6,7 @@ from pydantic import BaseModel
 import tempfile
 from services.s3_service import generate_upload_url
 from services.s3_service import download_file_from_s3
-from services.chunking_service import split_text_into_chunks
+from services.chunking_service import split_pages_into_chunks
 from services.embedding_service import (generate_document_embeddings,generate_question_embedding)
 from services.document_service import (save_document,save_document_chunks)
 from services.search_service import search_document_chunks
@@ -127,8 +127,8 @@ def extract_text_from_s3(request: DocumentProcessRequest):
             download_file_from_s3(object_key, file_path)
 
             # Extract PDF text
-            extracted_text = extract_pages_from_pdf(file_path)
-            chunks = split_text_into_chunks(extracted_text)
+            pages = extract_pages_from_pdf(file_path)
+            chunks = split_pages_into_chunks(pages)
             embeddings = generate_document_embeddings(chunks)
 
             document_id = save_document(
@@ -143,11 +143,13 @@ def extract_text_from_s3(request: DocumentProcessRequest):
             )
 
             return {
-                    "message": "Document processed and stored successfully",
+                    "message": "Document processed successfully",
                     "document_id": str(document_id),
+                    "total_pages": len(pages),
                     "total_chunks": len(chunks),
                     "total_embeddings": len(embeddings),
-                    "saved_chunks": saved_chunks
+                    "saved_chunks": saved_chunks,
+                    "extracted_pages": pages
                 }
 
     except Exception as e:
@@ -183,8 +185,16 @@ def search_documents(request: SearchRequest):
 
     answer = generate_answer(
         question=request.question,
-        context=context
+        sources=results
     )
+
+    if not results:
+        return {
+            "question": request.question,
+            "answer": "I couldn't find relevant information in the uploaded document to answer this question.",
+            "total_results": 0,
+            "sources": []
+        }
 
     return {
     "question": request.question,

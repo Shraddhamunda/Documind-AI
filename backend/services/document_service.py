@@ -16,6 +16,7 @@ def save_document(filename: str, object_key: str):
     return document_id
 
 
+
 def save_document_chunks(document_id, chunks, embeddings):
 
     if len(chunks) != len(embeddings):
@@ -28,10 +29,17 @@ def save_document_chunks(document_id, chunks, embeddings):
             conn.execute(
                 """
                 INSERT INTO document_chunks
-                (document_id, chunk_index, content, embedding)
-                VALUES (%s, %s, %s, %s);
+                (document_id, chunk_index, content, embedding, page_number)
+                VALUES (%s, %s, %s, %s, %s);
                 """,
-                (document_id, index, chunk, embedding)
+                (
+                    document_id,
+                    index,
+                    chunk["content"],
+                    embedding,
+                    chunk["page_number"]
+                )
             )
 
     return len(chunks)
+

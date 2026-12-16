@@ -1,6 +1,8 @@
 from pgvector import Vector
 from database import get_db_connection
 
+RELEVANCE_THRESHOLD = 0.50
+
 
 def search_document_chunks(
     query_embedding: list[float],
@@ -25,14 +27,23 @@ def search_document_chunks(
             (query_vector, match_count, document_id)
         )
 
-        results = result.fetchall()
+        rows = result.fetchall()
 
-    return [
+    # Convert database tuples into dictionaries
+    results = [
         {
             "id": row[0],
             "document_id": str(row[1]),
             "content": row[2],
-            "similarity": float(row[3])
+            "page_number": row[3],
+            "similarity": float(row[4])
         }
-        for row in results
+        for row in rows
     ]
+
+    filtered_results = [
+        item for item in results
+        if item["similarity"] >= RELEVANCE_THRESHOLD
+    ]
+
+    return filtered_results
