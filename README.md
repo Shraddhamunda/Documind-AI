@@ -36,39 +36,42 @@ DocuMind AI follows a modular client-server architecture with a Retrieval-Augmen
  Architecture Diagram
 
 
+ ```mermaid
 flowchart TB
     U["User / Recruiter"]
 
-    subgraph FRONTEND["Frontend - Vercel"]
+    subgraph Frontend["Frontend - Vercel"]
         UI["React + Vite"]
         DASH["Document Dashboard"]
-        CHAT["Conversational Chat UI"]
+        CHAT["AI Chat Interface"]
+        UI --> DASH
+        UI --> CHAT
     end
 
-    subgraph BACKEND["Backend - Render"]
+    subgraph Backend["Backend - Render"]
         API["FastAPI REST API"]
-        UPLOAD["Presigned URL Service"]
         PDF["PDF Extraction - PyPDF"]
         CHUNK["Text Chunking - LangChain"]
         EMBED["Embedding Service"]
-        SEARCH["Semantic Search Service"]
+        SEARCH["Semantic Search"]
         FILTER["Relevance Filtering"]
-        LLM["LLM Answer Generation"]
-        DOC["Document Service"]
-        CONV["Conversation Service"]
+        LLM["Answer Generation"]
     end
 
-    subgraph AWS["AWS Cloud"]
-        S3["Private AWS S3 Bucket"]
+    subgraph Storage["Cloud Storage"]
+        S3[("AWS S3 - PDF Storage")]
     end
 
-    subgraph DATABASE["Supabase"]
-        PG[("PostgreSQL")]
-        VEC[("pgvector Extension")]
-        DT["Documents Table"]
-        CT["Document Chunks Table"]
-        CV["Conversations Table"]
-        MSG["Messages Table"]
+    subgraph Database["Supabase"]
+        DB[("PostgreSQL + pgvector")]
+        DOC["Documents"]
+        CHUNKS["Document Chunks + Vectors"]
+        CONV["Conversations"]
+        MSG["Messages"]
+        DB --- DOC
+        DB --- CHUNKS
+        DB --- CONV
+        DB --- MSG
     end
 
     subgraph AI["Google Gemini"]
@@ -77,41 +80,27 @@ flowchart TB
     end
 
     U --> UI
-    UI --> DASH
-    UI --> CHAT
-    DASH <--> API
-    CHAT <--> API
+    UI <-->|"REST API"| API
 
-    API --> UPLOAD
-    UPLOAD --> S3
-    UI -->|"Direct PDF PUT using presigned URL"| S3
-    UI -->|"Submit object_key for processing"| API
+    API -->|"Generate presigned URL"| S3
+    UI -->|"Direct PDF upload"| S3
+    S3 -->|"Download PDF for processing"| PDF
 
-    API --> PDF
-    PDF -->|"Extracted pages"| CHUNK
+    PDF --> CHUNK
     CHUNK --> EMBED
     EMBED <--> GE
-    EMBED -->|"Store chunks and vectors"| VEC
+    EMBED -->|"Store vectors"| CHUNKS
 
-    API -->|"User question"| SEARCH
+    API --> SEARCH
     SEARCH --> GE
-    SEARCH --> VEC
-    VEC --> FILTER
+    SEARCH --> CHUNKS
+    CHUNKS --> FILTER
     FILTER --> LLM
     LLM <--> GM
-    LLM -->|"Answer + source references"| API
-    API --> UI
+    LLM -->|"Answer + citations"| API
 
-    DOC --> DT
-    DOC --> CT
-    CONV --> CV
-    CONV --> MSG
-
-    PG --- DT
-    PG --- CT
-    PG --- CV
-    PG --- MSG
-    PG --- VEC
+    API --> DB
+```
 
 
  Architecture Overview
